@@ -1,0 +1,12 @@
+import {money,decimal} from '../core/Money.js';
+export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const opt=(v,label=v,selected=false)=>`<option value="${esc(v)}"${selected?' selected':''}>${esc(label)}</option>`;
+export const button=(label,action,extra='',cls='light')=>`<button type="button" class="btn ${cls}" data-action="${action}" ${extra}>${label}</button>`;
+export const field=(label,name,value='',type='text',extra='')=>`<label class="field">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+export const select=(label,name,options)=>`<label class="field">${label}<select name="${name}">${options}</select></label>`;
+export const title=(h,sub='')=>`<div class="welcome"><h2>${h}</h2><div class="muted">${sub}</div></div>`;
+export const table=(heads,rows)=>`<div class="tablewrap"><table><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${heads.length}" class="empty">Sin registros.</td></tr>`}</tbody></table></div>`;
+export const m=n=>`<span class="${n<0?'negative':''}">${money(n)}</span>`;
+export const panel=s=>`<div class="panel">${s}</div>`;
+export const reportHead=(b,label)=>`<div class="reporthead"><h3 data-report-company>${esc(b.name)}</h3><p>${label} · Ejercicio ${esc(b.year)}</p></div>`;
+export const reportButtons=()=>`<div class="actions no-print">${button('Imprimir / PDF','print')}${button('Exportar CSV','csv')}${button('Descargar HTML','html')}</div><br>`;

@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {Storage} from '../src/core/Storage.js';
+import {BookModel} from '../src/models/BookModel.js';
+import {calculate} from '../src/models/CalculatorModel.js';
+import {vat,trial,balance,income,moves} from '../src/models/ReportModel.js';
+import {cents} from '../src/core/Money.js';
+const memory=new Map(),store=new Storage({getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)});const m=new BookModel(store);const date=m.book.year+'-01-01';const p=(lines,concept='Prueba')=>({type:'Diario',date,concept,lines});const l=(code,debit=0,credit=0)=>({code,debit,credit});let n=0;function test(name,fn){fn();n++;console.log('OK · '+name);}
+test('127 registros originales',()=>assert.equal(m.book.catalog.length,127));
+test('Calculadora con precedencia y porcentaje',()=>{assert.equal(calculate('1200*16%'),192);assert.equal(calculate('(10+20)*3-4/2'),88);assert.throws(()=>calculate('1/0'));assert.throws(()=>calculate('alert(1)'));});
+test('IVA incluido y desglosado',()=>{assert.deepEqual(vat(100000,16),{base:100000,tax:16000,total:116000});assert.deepEqual(vat(116000,16,true),{base:100000,tax:16000,total:116000});assert.equal(vat(10000,8).tax,800);});
+test('Centavos y negativos',()=>{assert.equal(cents('0.10')+cents('0.20'),30);assert.throws(()=>cents('-1'));assert.throws(()=>cents('0.001'));});
+test('Aportación de capital',()=>m.savePoliza(p([l('11-02-00',1000000),l('30-01-00',0,1000000)])));
+test('Compra de contado con IVA',()=>m.savePoliza(p([l('40-01-00',100000),l('11-07-00',16000),l('11-02-00',0,116000)])));
+test('Venta de contado con IVA',()=>m.savePoliza(p([l('11-02-00',232000),l('50-01-00',0,200000),l('21-05-02',0,32000)])));
+test('Rechazo de pólizas inválidas',()=>{for(const ls of [[l('11-02-00',100),l('30-01-00',0,90)],[l('11-02-00',-100),l('30-01-00',0,-100)],[l('99-99-99',100),l('30-01-00',0,100)],[l('10-00-00',100),l('30-01-00',0,100)],[l('11-02-00',100,100),l('30-01-00',0,0)]])assert.throws(()=>m.savePoliza(p(ls)));});
+test('Balanza cuadrada',()=>{const r=trial(m.book);assert.equal(r.reduce((s,a)=>s+a.debit-a.credit,0),0);assert.equal(r.reduce((s,a)=>s+a.final,0),0);});
+test('Resultado y balance',()=>{assert.equal(income(m.book).bookNet,100000);assert.equal(balance(m.book).assets,1132000);assert.equal(balance(m.book).diff,0);assert.equal(balance(m.book).result,100000);});
+test('Mayor y movimientos',()=>assert.equal(moves(m.book).filter(x=>x.code==='11-02-00').reduce((s,x)=>s+x.debit-x.credit,0),1116000));
+test('Protección de cuentas con historial',()=>assert.throws(()=>m.removeAccount('11-02-00')));
+test('CRUD catálogo y folios únicos',()=>{m.saveAccount({code:'11-02-09',name:'Banco prueba',nature:'ACTIVO DEUDORA',type:'NO',sat:'',active:true});assert.equal(m.book.catalog.length,128);m.removeAccount('11-02-09');const id=m.book.polizas[2].id;m.removePoliza(id);m.savePoliza(p([l('11-02-00',100),l('30-01-00',0,100)]));assert.equal(m.book.polizas.at(-1).number,'0004');});
+test('Persistencia, respaldo y aislamiento de empresas',()=>{const s=structuredClone(m.state);assert.deepEqual(new BookModel(store).state,s);assert.throws(()=>store.parseBackup('{"polizas":[{}]}'));const first=m.book.id;m.create('Otra empresa',m.book.year);assert.equal(m.book.polizas.length,0);m.select(first);assert.equal(m.book.polizas.length,3);m.restore(store.parseBackup(JSON.stringify(s)));assert.deepEqual(m.state,s);});
+console.log(`${n} pruebas aprobadas.`);
